@@ -45,6 +45,47 @@ cargo run --bin database_gui
 - **Path-based field access** for nested data.  
 - **Document validation** with comprehensive error handling.  
 
+#### **Elasticsearch-style Query DSL**
+
+- **Collections** wrapping the storage engine with insert/update/delete/scan and search.
+- **Queries**: `match_all`, `term`, `terms`, `range`, `match`, `match_phrase`, `multi_match`, `prefix`, `exists`, `bool` (`must`/`filter`/`should`/`must_not`/`minimum_should_match`).
+- **Full-text matching** with tokenization, case-insensitive analysis and `_score` relevance ranking.
+- **Sorting, `from`/`size` pagination and `_source` filtering**.
+- **Aggregations**: `value_count`, `avg`, `sum`, `min`, `max`, `stats`, `terms`, `range`.
+
+```rust
+use database::Collection;
+
+let mut collection = Collection::open("people", std::path::Path::new("people.db"))?;
+let result = collection.search_json(r#"{
+  "query": {
+    "bool": {
+      "must": [{ "term": { "status": "active" } }],
+      "filter": [{ "range": { "age": { "gte": 18, "lte": 65 } } }]
+    }
+  },
+  "sort": [{ "age": "desc" }],
+  "from": 0,
+  "size": 10,
+  "aggs": { "by_status": { "terms": { "field": "status" } } }
+}"#)?;
+
+println!("{}", result.to_json_string());
+```
+
+Results are rendered in the familiar Elasticsearch response shape:
+
+```json
+{
+  "hits": {
+    "total": { "value": 1, "relation": "eq" },
+    "max_score": 1.0,
+    "hits": [{ "_id": "507f1f77bcf86cd799439011", "_score": 1.0, "_source": { "name": "Alice" } }]
+  },
+  "aggregations": { "by_status": { "buckets": [{ "key": "active", "doc_count": 1 }] } }
+}
+```
+
 ## **BSON Format Overview**
 
 Every document is stored as BSON (Binary JSON) with the following layout:

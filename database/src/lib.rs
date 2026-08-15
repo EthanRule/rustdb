@@ -1,15 +1,20 @@
-use tracing::{info};
+use tracing::info;
 use tracing_subscriber::filter::EnvFilter;
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
+pub mod collections;
 pub mod document;
 pub mod error;
+pub mod query;
 pub mod result;
 pub mod storage;
 pub mod ui;
-pub use crate::document::types::Value;
+pub use crate::collections::Collection;
 pub use crate::document::Document;
 pub use crate::document::bson;
+pub use crate::document::types::Value;
+pub use crate::query::result::QueryResult;
+pub use crate::query::{Query, QueryRequest};
 pub use crate::storage::page_layout;
 pub use crate::storage::storage_engine;
 

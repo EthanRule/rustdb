@@ -205,13 +205,13 @@ impl Value {
             Value::Null => None,
             Value::I32(x) => Some(*x as i64),
             Value::I64(x) => Some(*x),
-            Value::F64(x) =>  {
+            Value::F64(x) => {
                 if x.is_finite() && *x >= i64::MIN as f64 && *x <= i64::MAX as f64 {
                     Some(x.floor() as i64)
                 } else {
                     None
                 }
-            },
+            }
             Value::String(x) => x.parse::<i64>().ok(),
             Value::Bool(x) => match x {
                 true => Some(1i64),
@@ -325,6 +325,32 @@ impl Value {
                     .collect(),
             ),
             serde_json::Value::Null => Value::Null, // if you have this variant
+        }
+    }
+
+    pub fn to_json_value(&self) -> serde_json::Value {
+        match self {
+            Value::Null => serde_json::Value::Null,
+            Value::Bool(b) => serde_json::Value::Bool(*b),
+            Value::I32(x) => serde_json::Value::from(*x),
+            Value::I64(x) => serde_json::Value::from(*x),
+            Value::F64(x) => serde_json::Number::from_f64(*x)
+                .map(serde_json::Value::Number)
+                .unwrap_or(serde_json::Value::Null),
+            Value::String(s) => serde_json::Value::String(s.clone()),
+            Value::ObjectId(oid) => serde_json::Value::String(oid.to_string()),
+            Value::Array(arr) => {
+                serde_json::Value::Array(arr.iter().map(Value::to_json_value).collect())
+            }
+            Value::Object(obj) => serde_json::Value::Object(
+                obj.iter()
+                    .map(|(k, v)| (k.clone(), v.to_json_value()))
+                    .collect(),
+            ),
+            Value::DateTime(dt) => serde_json::Value::String(dt.to_rfc3339()),
+            Value::Binary(bin) => {
+                serde_json::Value::String(bin.iter().map(|b| format!("{:02x}", b)).collect())
+            }
         }
     }
 }

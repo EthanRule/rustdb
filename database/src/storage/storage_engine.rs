@@ -17,7 +17,7 @@ use crate::{
 use anyhow::Result;
 use std::path::Path;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DocumentId {
     page_id: u64,
     slot_id: u16,
@@ -181,6 +181,50 @@ impl StorageEngine {
         // 3. Mark page as dirty and unpin
         self.buffer_pool.unpin_page(document_id.page_id, true);
 
+        Ok(())
+    }
+
+    /// Iterate every page in the database file and return each stored document
+    /// together with its DocumentId. Tombstoned and empty slots are skipped.
+    pub fn scan_all(&mut self) -> Result<Vec<(DocumentId, Document)>> {
+        let total_pages = self.database_file.page_count();
+        let mut documents = Vec::new();
+
+        for page_id in 0..total_pages {
+            let page = match self.buffer_pool.pin_page(page_id, &mut self.database_file) {
+                Ok(page) => page,
+                Err(_) => continue,
+            };
+
+            let slot_ids = match PageLayout::get_live_slot_ids(page) {
+                Ok(slot_ids) => slot_ids,
+                Err(_) => {
+                    self.buffer_pool.unpin_page(page_id, false);
+                    continue;
+                }
+            };
+
+            for slot_id in slot_ids {
+                let document_bytes = match PageLayout::get_document(page, slot_id) {
+                    Ok(bytes) => bytes,
+                    Err(_) => continue,
+                };
+
+                if let Ok(document) = deserialize_document(&document_bytes) {
+                    documents.push((DocumentId::new(page_id, slot_id), document));
+                }
+            }
+
+            self.buffer_pool.unpin_page(page_id, false);
+        }
+
+        Ok(documents)
+    }
+
+    /// Write every dirty page back to disk and sync the file
+    pub fn flush(&mut self) -> Result<()> {
+        self.buffer_pool.flush_all(&mut self.database_file)?;
+        self.database_file.sync()?;
         Ok(())
     }
 

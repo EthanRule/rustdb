@@ -347,6 +347,28 @@ impl PageLayout {
         Ok(count)
     }
 
+    /// Get the total number of slots in the page's slot directory, including
+    /// tombstoned and empty slots
+    pub fn get_slot_count(page: &Page) -> Result<u16, DatabaseError> {
+        Ok(Self::read_slot_directory_header(page)?.slot_count)
+    }
+
+    /// Get the slot IDs of every document currently stored in the page,
+    /// skipping tombstoned and empty slots
+    pub fn get_live_slot_ids(page: &Page) -> Result<Vec<SlotId>, DatabaseError> {
+        let header = Self::read_slot_directory_header(page)?;
+        let mut slot_ids = Vec::new();
+
+        for slot_id in 0..header.slot_count {
+            let slot_entry = Self::read_slot_entry(page, slot_id)?;
+            if !slot_entry.is_tombstone() && !slot_entry.is_empty() {
+                slot_ids.push(slot_id);
+            }
+        }
+
+        Ok(slot_ids)
+    }
+
     // Helper methods
 
     fn get_header_size() -> usize {
