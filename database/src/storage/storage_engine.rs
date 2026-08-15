@@ -17,7 +17,7 @@ use crate::{
 use anyhow::Result;
 use std::path::Path;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DocumentId {
     page_id: u64,
     slot_id: u16,
